@@ -15,11 +15,11 @@
 
 ## 1. Introduction
 
-Springer fibers were introduced by Tonny Springer in 1976 as geometric objects whose cohomology carries representations of the symmetric group. Given a nilpotent matrix X, the Springer fiber is the set of complete flags V₁ ⊂ ⋯ ⊂ Vₙ with X·Vⱼ ⊆ Vⱼ for every j. Intersecting the fiber with Schubert cells breaks it into affine pieces, or cells, a result due to Spaltenstein and Shimomura. However, describing how these cells fit together is much harder. In particular, little is known about which cells the closure of a given cell meets.
+Springer fibers were introduced by Tonny Springer in 1976 as geometric objects whose cohomology carries representations of the symmetric group. Given a nilpotent matrix X, the Springer fiber is the set of complete flags V₁ ⊂ ⋯ ⊂ Vₙ with X·Vⱼ ⊆ Vⱼ for every j. By a result of Spaltenstein and Shimomura, intersecting the fiber with Schubert cells breaks it into affine pieces called cells. Describing how these cells fit together is much harder. In particular, little is known about which cells the closure of a given cell meets.
 
-For two Jordan blocks, Fung (2003) showed that every component is an iterated ℙ¹-bundle, and Goldwasser, Nadeem, Sun and Tymoczko (2025) described the cell closures completely using noncrossing matchings. Beyond two rows, no such description is known.
+For two Jordan blocks, the picture is complete. Fung (2003) showed that every component is an iterated ℙ¹-bundle, and Goldwasser, Nadeem, Sun and Tymoczko (2025) described every cell closure using noncrossing matchings. Our notes were largely built on the paper by Goldwasser et al. Beyond two rows, however, no such description is known.
 
-In this project, we compute the closure relations for 116 configurations with two, three and four rows, up to n = 11, which gives 35,614 cells and 1,144,312 relations. Furthermore, we verify the data against known results, find a rank condition that predicts the closures, and prove a cascade lemma that explains the structure of each cell. As a result, every cell can be written down directly from its permutation. We also build an interactive viewer for exploring the results.
+We compute the closure relations for 116 configurations with two, three and four rows, up to n = 11. That comes to 35,614 cells and 1,144,312 relations. Before trusting any of it, we check the data against what is already proven, and every check passes. From there, we look for structure in the cases that have no theorem yet. We found a rank condition that predicts the closures and proved a cascade lemma that explains how each cell is built, so every cell can now be written down directly from its permutation. An interactive viewer lets anyone explore the results.
 
 ---
 
@@ -50,7 +50,7 @@ C_12468357 → C_12354768
   limit:   a₃ → ∞
 ```
 
-Two remarks are in order. First, closure relations do not compose, so a relation reached only through a chain of curves is not proven. Second, the search only tries simple substitutions (0, ±1, ±T, ±T², ±T³), so some relations are missed. The rank test in Section 5 predicts most of these.
+Two limitations are worth stating up front. First, closure relations do not compose, so a relation reached only through a chain of curves is not proven. Second, the search only tries simple substitutions (0, ±1, ±T, ±T², ±T³), which means some relations are missed. The rank test in Section 5.1 predicts most of these, and Section 5.5 recovers 64 of them.
 
 ### Two rows
 
@@ -227,7 +227,7 @@ which matches all 35,614 cells. A write-up with full proofs is under review.
 
 ### 5.3 The halving algorithm
 
-Starting from a closure, we intersect with the closure of a chosen cell and divide the count by a power of 2, from 2¹⁰ = 1024 down to 2, until a single cell remains. Every one of the 35,498 cells with more than one cell in its closure has such a route. For two rows, each step peels off one ℙ¹ layer, so the closure behaves like a cube {0,1}^dim. With three or more rows, odd factors such as 3! = 6 appear, and rounding absorbs them.
+Starting from a closure, we intersect with the closure of a chosen cell and divide the count by a power of 2, from 2¹⁰ = 1024 down to 2, until a single cell remains. Every one of the 35,498 cells with more than one cell in its closure has such a route. (The other 116 are the point cells, one per configuration.) For two rows, each step peels off one ℙ¹ layer, so the closure behaves like a cube {0,1}^dim. With three or more rows, odd factors such as 3! = 6 appear, and rounding absorbs them.
 
 ### 5.4 Reading each cell off its permutation
 
@@ -283,7 +283,7 @@ pip install numpy sympy python-flint
 python3 "Computational Geometry.py" 333
 ```
 
-The script builds the cells, skips pairs that Bruhat order rules out, searches the rest, and writes `data_<configuration>.json` to the home folder. Progress is saved every 30 seconds, so rerunning the same command resumes an interrupted run. Versions of the script before November 15, 2026 could lose a relation when an interrupted run was resumed. This is now fixed, and computing a configuration again from scratch recovers anything that was lost. Two-row cases at n = 11 finish in under two minutes, while (3,3,3) runs overnight on a laptop.
+The script builds the cells, skips pairs that Bruhat order rules out, searches the rest, and writes `data_<configuration>.json` to the home folder. Progress is saved every 30 seconds, so rerunning the same command resumes an interrupted run. Versions of the script before November 15, 2026 could lose a relation when an interrupted run was resumed. That bug is fixed. To recover anything it lost, compute the configuration again from scratch. Two-row cases at n = 11 finish in under two minutes, while (3,3,3) runs overnight on a laptop.
 
 | File | Purpose |
 |---|---|
@@ -297,7 +297,7 @@ The script builds the cells, skips pairs that Bruhat order rules out, searches t
 
 ## 8. Working notes
 
-Two notes develop a method for computing an intersection **exactly** with ideals, rather than only deciding whether it is nonempty.
+The search in Section 3 only decides whether an intersection is nonempty. These two notes develop a method for computing the intersection **exactly** with ideals.
 
 - **Note I: saturation and the Rabinowitsch trick.** 📄 [View](https://docs.google.com/viewer?url=https://raw.githubusercontent.com/Tristane028/Springer-Fibers/main/Springer_Fiber_Closure%20%282%29.pdf) The note sets up saturation, (I : f^∞) = (I + (1 − tf)) ∩ R.
 - **Note II: the N = 8 calculation.** 📄 [View](https://docs.google.com/viewer?url=https://raw.githubusercontent.com/Tristane028/Springer-Fibers/main/Springer_Fiber_Closure%20%283%29.pdf) A full (4,4) example in which the intersection is a proper subvariety, {s = p}. In particular, the target-cell equations must be imposed only after elimination.
@@ -315,4 +315,4 @@ Two notes develop a method for computing an intersection **exactly** with ideals
 - Talia Goldwasser, Meera Nadeem, Garcia Sun, and Julianna Tymoczko. *Cell Closures for Two-Row Springer Fibers via Noncrossing Matchings.* [arXiv:2503.03941](https://arxiv.org/abs/2503.03941)
 - Lucas Fresse and Anna Melnikov. *On the singularity of the irreducible components of a Springer fiber in sl(n).* [arXiv:0905.1617](https://arxiv.org/abs/0905.1617)
 - Lucas Fresse. *Some characterizations of singular components of Springer fibers in the two-column case.* [arXiv:0909.4008](https://arxiv.org/abs/0909.4008)
-- Francis Y. C. Fung. *On the topology of components of some Springer fibers and their relation to Kazhdan–Lusztig theory.* Advances in Mathematics 178 (2003). [arXiv:0020.4224](https://arxiv.org/pdf/math/0204224)
+- Francis Y. C. Fung. *On the topology of components of some Springer fibers and their relation to Kazhdan–Lusztig theory.* Advances in Mathematics 178 (2003). [arXiv:math/0204224](https://arxiv.org/pdf/math/0204224)
