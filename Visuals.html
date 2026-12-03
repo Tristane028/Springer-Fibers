@@ -1844,6 +1844,67 @@ function explicitHtml(M, i) {
     <p class="note">Every entry here comes from <i>w</i> alone, with no relations solved. A <span class="xe-key xe-free">free</span> entry is a free variable. A <span class="xe-key xe-copy">copy</span> equals the entry one box right in both labels, so each free variable copies diagonally along its streak. A <span class="xe-key xe-corr">corrected</span> entry is its slide plus a correction from blockers in a third row of the tableau${two ? ', which cannot happen with two rows' : ''}. This cell has ${count.free} free, ${count.copy} copied and ${count.corr} corrected entries. ${X.bad ? `<span class="bad">${X.bad} entries differ from the stored matrix.</span>` : 'It matches the stored matrix entry for entry.'}</p>
     <div class="mat-row"><div class="mwrap">${h}</div></div><div class="xe-detail">${detail}</div>`;
 }
+/* ═════════════ C with the free variables on the left ═════════════
+   The relations from the spanning check hold no matter which variable each one is solved for. Here each
+   relation a = f is solved instead for the variable furthest right (then lowest) that appears in it on its
+   own, as ±v, so every value stays a polynomial. Its value goes into the other relations, and we repeat.
+   The free variables end up on the left and the long polynomials toward the bottom right. Equal entries stay
+   equal, so the entries that repeat are the same as in C, only named after their top left end. */
+function parseXP(src) {
+  const toks = String(src).match(/\*\*|\d+|a\d+|[-+*()]/g) || [];
+  let i = 0;
+  const peek = () => toks[i], next = () => toks[i++];
+  const expr = () => { let v = term(); while (peek() === '+' || peek() === '-') { const op = next(); v = XP.add(v, term(), op === '+' ? 1 : -1); } return v; };
+  const term = () => { let v = unary(); while (peek() === '*') { next(); v = XP.mul(v, unary()); } return v; };
+  const unary = () => { if (peek() === '-') { next(); return XP.add(XP.zero(), unary(), -1); } if (peek() === '+') { next(); return unary(); } return power(); };
+  const power = () => { const b = atom(); if (peek() !== '**') return b; next(); let v = XP.one(); for (let k = Number(next()); k > 0; k--) v = XP.mul(v, b); return v; };
+  const atom = () => { const t = next(); if (t === '(') { const v = expr(); next(); return v; } if (/^\d+$/.test(t)) return Number(t) ? new Map([['', Number(t)]]) : XP.zero(); return XP.v(t); };
+  return expr();
+}
+function substXP(p, values) {
+  let out = XP.zero();
+  p.forEach((c, k) => { let t = new Map([['', c]]); (k ? k.split('*') : []).forEach(x => { t = XP.mul(t, values.has(x) ? values.get(x) : XP.v(x)); }); out = XP.add(out, t); });
+  return out;
+}
+function leftFree(M, i) {
+  const c = M.cells[i]; if (c._left) return c._left;
+  const n = M.n, vp = varPos(M, i), Gm = genericMatrix(M, i);
+  const weight = v => { const p = vp.get(v); return p ? p[1] * 100 + p[0] : -1; };
+  let eqs = Gm.rel.map(x => XP.add(XP.v(x.name), parseXP(x.val), -1));
+  const solved = new Map();
+  while (eqs.length) {
+    let best = null;
+    eqs.forEach((eq, j) => {
+      const seen = new Set(); eq.forEach((_, k) => k && k.split('*').forEach(x => seen.add(x)));
+      for (const v of seen) {
+        let coef = 0, alone = true;
+        eq.forEach((cf, k) => { if (k.split('*').includes(v)) { if (k === v) coef = cf; else alone = false; } });
+        if (alone && Math.abs(coef) === 1 && (!best || weight(v) > weight(best.v))) best = { v, j, coef };
+      }
+    });
+    if (!best) return (c._left = null);
+    const rest = XP.add(eqs[best.j], new Map([[best.v, best.coef]]), -1);
+    const val = best.coef === 1 ? XP.add(XP.zero(), rest, -1) : rest, one = new Map([[best.v, val]]);
+    solved.forEach((p, k) => solved.set(k, substXP(p, one)));
+    solved.set(best.v, val);
+    eqs = eqs.filter((_, j) => j !== best.j).map(eq => substXP(eq, one));
+  }
+  const A = Gm.G.map((row, r) => row.map((x, col) => (solved.has(x) ? XP.str(solved.get(x)) : x)));
+  const groups = new Map();
+  A.forEach((row, r) => row.forEach((x, col) => { if (x === '0' || x === '1') return; if (!groups.has(x)) groups.set(x, []); groups.get(x).push(r * n + col); }));
+  const blocks = [...groups.entries()].filter(([, at]) => at.length > 1);
+  const changes = c.free.filter(v => solved.has(v)).map(v => ({ name: v, val: XP.str(solved.get(v)), at: vp.get(v) }));
+  return (c._left = { A, solved, blocks, changes, free: Gm.pos.filter(x => !solved.has(x.name)).length });
+}
+function leftHtml(M, i) {
+  const L = leftFree(M, i), n = M.n; if (!L) return '';
+  const hues = DIM_HUES[isDark() ? 'dark' : 'light'], tint = new Map(), mark = new Set();
+  L.blocks.forEach(([, at], j) => at.forEach(k => tint.set(k, hues[j % hues.length])));
+  L.A.forEach((row, r) => row.forEach((x, col) => { if (!tint.has(r * n + col) && L.solved.has(genericMatrix(M, i).G[r][col])) mark.add(r * n + col); }));
+  const list = L.changes.length ? `<div class="rels">${L.changes.map(x => `<span class="rel-eq"><span class="math">${fmtExpr(vn(M, i, x.name))} = ${fmtExpr(vn(M, i, x.val))}</span><span class="rel-pos">row ${x.at[0]}, col ${x.at[1]}</span></span>`).join('')}</div>` : '';
+  return `<h4>${cellName(M.cells[i])} with the free variables on the left</h4><p class="note">Each relation is solved for its rightmost variable instead, so the free variables sit on the left and the long polynomials toward the bottom right. The dimension stays ${L.free}. Tinted entries repeat, block by block, and they are the same entries that repeat in <i>C</i>, now named after their top left end. <span class="elim-key">Outlined</span> entries are polynomials that appear once.${L.changes.length ? ' The old free variables, in the new ones:' : ''}</p>
+    ${list}<div class="mat-row"><div class="mwrap">${matHtml(vnMat(M, i, L.A), true, mark, tint)}</div><button class="icon-btn" data-tex="L">Copy LaTeX</button></div>`;
+}
 function renderCoordView() {
   const M = S.M, el = $('#coordview'); if (!M || !el) return;
   const i = S.sel, n = M.n;
@@ -1877,6 +1938,7 @@ function renderCoordView() {
   h += `<h4>Schubert cell matrix <i>C</i> of ${cellName(c)} after imposing the flag</h4><p class="note">The relations are substituted, so each outlined entry shows what its variable became.</p>
     <div class="mat-row"><div class="mwrap">${matHtml(vnMat(M, i, C), true, Gm.mark, cascadeInfo(M, i).tint)}</div><button class="icon-btn" data-tex="C">Copy LaTeX</button></div>`;
   h += `<div id="xe-sec">${explicitHtml(M, i)}</div>`;
+  h += leftHtml(M, i);
   h += cascadeHtml(M, i);
   let total = 0, totalNz = 0;
   const lv = c.plucker.map((vec, k) => { const vals = splitVec(vec).map(x => x.trim()); const nz = vals.filter(x => x !== '0').length; total += vals.length; totalNz += nz; return { r: k + 1, vals, nz }; });
@@ -1941,7 +2003,7 @@ $('#coordview').addEventListener('click', async e => {
   const tx = e.target.closest('[data-tex]');
   if (tx) {
     const genXC = () => { const G = genericMatrix(M, S.sel).G, { right } = nilMatrix(M); return G.map((_, r) => right[r] >= 0 ? G[right[r]].slice() : new Array(M.n).fill('0')); };
-    const k = tx.dataset.tex, A0 = k === 'X' ? nilMatrix(M).X : k === 'G' ? genericMatrix(M, S.sel).G : k === 'XG' ? genXC() : k === 'C' ? schubertMatrix(M, S.sel) : productMatrix(M, S.sel), A = k === 'X' ? A0 : vnMat(M, S.sel, A0);
+    const k = tx.dataset.tex, A0 = k === 'X' ? nilMatrix(M).X : k === 'G' ? genericMatrix(M, S.sel).G : k === 'XG' ? genXC() : k === 'C' ? schubertMatrix(M, S.sel) : k === 'L' ? leftFree(M, S.sel).A : productMatrix(M, S.sel), A = k === 'X' ? A0 : vnMat(M, S.sel, A0);
     try { await navigator.clipboard.writeText(texMatrix(A)); tx.textContent = 'Copied'; } catch (err) { tx.textContent = 'Copy failed'; }
     setTimeout(() => { tx.textContent = 'Copy LaTeX'; }, 1400);
   }
