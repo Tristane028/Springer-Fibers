@@ -148,9 +148,6 @@ sub, sup { font-size: 0.72em; line-height: 0; }
   font: inherit; font-size: 14px; padding: 6px 10px; border: 1px solid var(--rule); border-radius: 6px;
   background: var(--paper); color: var(--ink); width: 220px; max-width: 100%;
 }
-.pairq { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 6px; font-size: 14px; color: var(--graphite); }
-.pairq[hidden] { display: none; }
-.toolbar .pairq input { width: 140px; }
 .toolbar .hint { color: var(--faint); font-size: 12.5px; margin-left: auto; }
 .stage { position: relative; flex: 1; min-height: 360px; background-color: var(--paper);
   background-image: linear-gradient(var(--grid) 1px, transparent 1px), linear-gradient(90deg, var(--grid) 1px, transparent 1px);
@@ -366,7 +363,7 @@ table.chk td.y { color: var(--green); }
 </header>
 
 <main id="home">
-  <p class="lede" id="lede">Consider a configuration below. For each one, we list its cells, the cells each closure meets, and the curve that proves each relation.</p>
+  <p class="lede" id="lede">For each configuration, we list its cells, the cells each closure meets and the curve behind each relation.</p>
   <div id="catalog"><p class="lede">Loading the configurations…</p></div>
 </main>
 
@@ -382,8 +379,8 @@ table.chk td.y { color: var(--green); }
       <div class="dimscale" id="dimscale"></div>
       <p class="legend-sub">After you select a cell</p>
       <ul class="legend">
-        <li><span class="sw" style="background:var(--graphite);box-shadow:0 0 0 3px var(--paper),0 0 0 4.5px var(--ink)"></span>large ring is the selected cell, and the numbers show the nesting chain</li>
-        <li><span class="sw sq" style="background:var(--graphite);height:2px"></span>full color, solid line: met by its closure (by every closure in the chain)</li>
+        <li><span class="sw" style="background:var(--graphite);box-shadow:0 0 0 3px var(--paper),0 0 0 4.5px var(--ink)"></span>large ring: the selected cell, numbered along the nesting chain</li>
+        <li><span class="sw sq" style="background:var(--graphite);height:2px"></span>full color, solid line: met by its closure (or every closure in the chain)</li>
         <li><span class="sw" style="background:var(--faint);opacity:.35"></span>faded: unrelated</li>
         <li><span class="sw" style="background:var(--graphite);box-shadow:0 0 0 2px var(--paper),0 0 0 3.5px var(--ink)"></span>ringed, dashed line: its closure meets the selected cell</li>
         <li><span class="sw" style="border:2px dashed var(--ink)"></span>dashed ring: reached only through a chain (unproven)</li>
@@ -396,7 +393,6 @@ table.chk td.y { color: var(--green); }
       <div class="toolbar">
         <div class="tabs" role="tablist">
           <button role="tab" id="tab-hasse" aria-selected="true">Diagram</button>
-          <button role="tab" id="tab-matrix" aria-selected="false">Matrix</button>
           <button role="tab" id="tab-poly" aria-selected="false">Routes</button>
           <button role="tab" id="tab-coords" aria-selected="false">Coordinates</button>
         </div>
@@ -407,7 +403,6 @@ table.chk td.y { color: var(--green); }
         <button class="icon-btn" id="flat" type="button" title="Switch between the rotating 3D diagram and the flat layered diagram">Flat view</button>
         <button class="icon-btn" id="fit" type="button">Fit</button>
         <button class="icon-btn" id="routebtn" type="button" title="Animate the 1024 → 512 → … → 4 → 2 route from the selected cell down to one cell" disabled>Halving route</button>
-        <span class="pairq" id="pairq" hidden>Does the closure of <input id="pair-s" list="labels" placeholder="cell" autocomplete="off" aria-label="Closure of"> meet <input id="pair-t" list="labels" placeholder="cell" autocomplete="off" aria-label="Meets"> ?</span>
         <span class="hint" id="hint">Drag to turn, scroll to zoom. Click a cell, then a cell in its closure to nest</span>
       </div>
       <div class="stage" id="stage">
@@ -924,7 +919,7 @@ function showHome() {
     byN.get(e.n).push(e);
   }
   const total = S.manifest.every(e => e.cells != null) ? S.manifest.reduce((a, e) => a + e.cells, 0) : null;
-  $('#lede').innerHTML = `<strong>${S.manifest.length} configurations</strong> computed${total != null ? `, ${total.toLocaleString()} cells in all` : ''}. Each configuration sits above its reverse. Select one to explore its cells and closures.`;
+  $('#lede').innerHTML = `<strong>${S.manifest.length} configurations</strong> computed${total != null ? `, ${total.toLocaleString()} cells in all` : ''}. Each configuration sits above its reverse.`;
   let html = '';
   for (const [k, byN] of [...fam.entries()].sort((a, b) => a[0] - b[0])) {
     const count = [...byN.values()].reduce((a, l) => a + l.length, 0);
@@ -964,8 +959,7 @@ async function showPartition(p, cellLabel) {
   renderJordan(entry.rows);
   if (!S.M || S.M.entry !== entry) {
     S.anim = null; $('#animbar').hidden = true; $('#routebtn').disabled = true;
-    S.M = null; S.sel = -1; S.rel = -1; S.matPair = null; S.mHover = null; S._matCache = null; S.chain = [];
-    if ($('#pair-s')) { $('#pair-s').value = ''; $('#pair-t').value = ''; }
+    S.M = null; S.sel = -1; S.rel = -1; S.chain = [];
     $('#panel').innerHTML = '';
     $('#stats').innerHTML = ''; $('#profile').innerHTML = '';
     $('#status').textContent = `Loading ${shapeText(entry.rows)}, ${entry.bytes >= 1e6 ? (entry.bytes / 1e6).toFixed(1) + ' MB' : Math.max(1, Math.round(entry.bytes / 1e3)) + ' KB'}…`;
@@ -1047,13 +1041,12 @@ function renderJordan(rows) {
       const one = t.some(row => row.some((v, k) => k > 0 && row[k - 1] === i + 1 && v === j + 1));
       d += one ? `<rect x="${j * c + 1.5}" y="${i * c + 1.5}" width="${c - 3}" height="${c - 3}" fill="var(--blue)"/>` : `<circle cx="${j * c + c / 2}" cy="${i * c + c / 2}" r="0.9" fill="var(--faint)"/>`;
     }
-    xmat = `<div class="xmat"><p>The matrix of <i class="v">X</i>, where a square in row <i class="v">i</i>, column <i class="v">j</i> means <i class="v">Xe<sub>j</sub></i> = <i class="v">e<sub>i</sub></i>.</p><svg width="${w + 2}" height="${w + 2}" viewBox="-1 -1 ${w + 2} ${w + 2}" role="img" aria-label="nilpotent matrix"><rect x="-0.5" y="-0.5" width="${w + 1}" height="${w + 1}" fill="none" stroke="var(--rule)"/>${d}</svg></div>`;
+    xmat = `<div class="xmat"><p>The matrix of <i class="v">X</i>: a square at (<i class="v">i</i>, <i class="v">j</i>) means <i class="v">Xe<sub>j</sub></i> = <i class="v">e<sub>i</sub></i>.</p><svg width="${w + 2}" height="${w + 2}" viewBox="-1 -1 ${w + 2} ${w + 2}" role="img" aria-label="nilpotent matrix"><rect x="-0.5" y="-0.5" width="${w + 1}" height="${w + 1}" fill="none" stroke="var(--rule)"/>${d}</svg></div>`;
   }
   $('#jcard').innerHTML = `<h2>Jordan blocks</h2><p class="shape">Shape ${shapeText(rows)} acting on <span class="math">ℂ<sup>${n}</sup></span></p>
     <svg width="${W}" height="${H}" viewBox="0 0 ${W} ${H}" role="img" aria-label="labeled tableau">${defs}${s}</svg>
     <div class="blocks">${blocks}</div>
-    <p>The boxes are numbered down each column. Here, <i class="v">X</i> sends each box to the box on its left.</p>
-    <p>Each cell corresponds to a permutation in which the numbers of every row remain in increasing order.</p>${xmat}`;
+    <p>Boxes are numbered down each column, and <i class="v">X</i> sends each box to the one on its left. A cell is a permutation that keeps every row increasing.</p>${xmat}`;
 }
 
 function renderDimScale() {
@@ -1094,7 +1087,7 @@ function renderStats() {
   $('#profile').innerHTML = e.dimProfile.map((c, d) => `<span class="d">dim ${d}</span><span class="bar-track"><span class="bar-fill" style="display:block;width:${(100 * c / mx).toFixed(1)}%;background:${dimColor(d)};opacity:1"></span></span><span class="c">${c}</span>`).reverse().join('');
 }
 
-/* ═════════════ canvas: Hasse diagram and matrix ═════════════ */
+/* ═════════════ canvas: Hasse diagram ═════════════ */
 const cv = $('#cv'), ctx = cv.getContext('2d');
 function sizeCanvas() {
   const r = cv.getBoundingClientRect(), dpr = window.devicePixelRatio || 1;
@@ -1127,7 +1120,7 @@ function draw() {
   const { w, h, dpr } = sizeCanvas();
   ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
   ctx.clearRect(0, 0, w, h);
-  if (S.tab === 'hasse') (S.mode3d ? drawHasse3D : drawHasse)(w, h - barInset()); else drawMatrix(w, h);
+  if (S.tab === 'hasse') (S.mode3d ? drawHasse3D : drawHasse)(w, h - barInset());
 }
 function selectionSets() {
   const M = S.M, s = S.sel;
@@ -1220,12 +1213,6 @@ function drawHasse(w, h) {
   for (let d = L.dmin; d <= L.dmax; d++) { const y = (L.dmax - d) * L.Y * s + ty; if (y > -10 && y < h + 10) { ctx.fillStyle = dimColor(d); ctx.beginPath(); ctx.arc(14, y, 5, 0, 7); ctx.fill(); ctx.fillStyle = graphite; ctx.fillText('dim ' + d, 24, y); } }
 }
 
-function matrixOrder() {
-  const M = S.M;
-  let ids = (S.focus && S.sel >= 0 && S.L && S.L !== M.full) ? S.L.nodes.slice() : M.cells.map(c => c.i);
-  if (S.matPair) for (const v of [S.matPair.s, S.matPair.t]) if (!ids.includes(v)) ids.push(v);
-  return ids.sort((a, b) => M.cells[b].dim - M.cells[a].dim || a - b);
-}
 function drawHasse3D(w, h) {
   const M = S.M, L = S.L || M.full, AN = S.anim, sets = AN ? null : S._sets;
   const ink = css('--ink'), graphite = css('--graphite'), faint = css('--faint'), red = css('--red'), rule = css('--rule'), paper = css('--paper'), surface = css('--surface');
@@ -1309,99 +1296,6 @@ function spin() {      // gentle rotation, paused while dragging or when the tab
   if (S.M && S.tab === 'hasse' && S.mode3d && S.view3.auto && !drag && document.visibilityState === 'visible') { S.view3.yaw += 0.0035; draw(); }
   requestAnimationFrame(spin);
 }
-function drawMatrix(w, h) {
-  const M = S.M, st = M.computeStatus(), N = M.N;
-  const order = matrixOrder(), K = order.length;
-  const pos = new Map(order.map((v, k) => [v, k]));
-  const ink = css('--ink'), graphite = css('--graphite'), surface = css('--surface');
-  // labels along both axes whenever a square is tall enough to carry one
-  ctx.font = '11px "STIX Two Text", serif';
-  const labW = Math.max(...order.map(v => ctx.measureText(wordText(M.cells[v].word)).width));
-  // the margin always fits a cell name, so pinned names are never cut off
-  const padL = Math.ceil(labW) + 30, padT = Math.ceil(labW) + 30;
-  let size = Math.max(40, Math.min(w - padL - 14, h - padT - 40));
-  let cs = Math.min(size / K, 56);
-  const labels = cs >= 11;
-  size = cs * K;
-  S._mat = { x0: padL, y0: padT, cs, order, pos, labels };
-  // squares (cached offscreen image, one pixel per pair)
-  const key = order.join(',') + '|' + isDark() + '|' + (M.status ? 1 : 0);
-  if (!S._matCache || S._matCache.key !== key || S._matCache.M !== M) {
-    const img = new ImageData(K, K);
-    const hex = c => { c = c.replace('#', ''); return [parseInt(c.slice(0, 2), 16), parseInt(c.slice(2, 4), 16), parseInt(c.slice(4, 6), 16)]; };
-    const col = [hex(surface), hex(css('--blue')), hex(css('--green')), hex(css('--red')), hex(css('--blue-soft')), hex(css('--violet'))], diag = hex(css('--rule'));
-    for (let a = 0; a < K; a++) for (let b = 0; b < K; b++) {
-      const c = a === b ? diag : col[st[order[a] * N + order[b]]], q = 4 * (a * K + b);
-      img.data[q] = c[0]; img.data[q + 1] = c[1]; img.data[q + 2] = c[2]; img.data[q + 3] = 255;
-    }
-    const off = document.createElement('canvas'); off.width = K; off.height = K; off.getContext('2d').putImageData(img, 0, 0);
-    S._matCache = { key, off, M };
-  }
-  ctx.imageSmoothingEnabled = false;
-  ctx.drawImage(S._matCache.off, padL, padT, size, size);
-  if (cs >= 6) {          // light grid between squares once they are big enough
-    ctx.strokeStyle = css('--grid'); ctx.lineWidth = 1; ctx.beginPath();
-    for (let k = 1; k < K; k++) { ctx.moveTo(padL + k * cs, padT); ctx.lineTo(padL + k * cs, padT + size); ctx.moveTo(padL, padT + k * cs); ctx.lineTo(padL + size, padT + k * cs); }
-    ctx.stroke();
-  }
-  ctx.strokeStyle = css('--rule'); ctx.lineWidth = 1; ctx.strokeRect(padL - 0.5, padT - 0.5, size + 1, size + 1);
-  // unresolved pairs at a visible minimum size
-  const mm = Math.max(cs, 3); ctx.fillStyle = css('--red');
-  for (let a = 0; a < K; a++) for (let b = 0; b < K; b++) if (st[order[a] * N + order[b]] === 3) ctx.fillRect(padL + b * cs + cs / 2 - mm / 2, padT + a * cs + cs / 2 - mm / 2, mm, mm);
-  // dimension blocks: colored strips on both axes
-  let k = 0;
-  for (let d = M.maxDim; d >= 0; d--) {
-    const cnt = order.filter(v => M.cells[v].dim === d).length; if (!cnt) continue;
-    const a = k * cs, b = (k + cnt) * cs;
-    ctx.strokeStyle = graphite; ctx.globalAlpha = 0.5; ctx.beginPath(); ctx.moveTo(padL, padT + b); ctx.lineTo(padL + size, padT + b); ctx.moveTo(padL + b, padT); ctx.lineTo(padL + b, padT + size); ctx.stroke(); ctx.globalAlpha = 1;
-    ctx.fillStyle = dimColor(d); ctx.fillRect(padL - 5, padT + a, 4, b - a); ctx.fillRect(padL + a, padT - 5, b - a, 4);
-    if (!labels && b - a > 12) { ctx.fillStyle = graphite; ctx.font = '12px "STIX Two Text", serif'; ctx.textAlign = 'right'; ctx.textBaseline = 'middle'; ctx.fillText(String(d), padL - 9, padT + (a + b) / 2); ctx.textAlign = 'center'; ctx.textBaseline = 'bottom'; ctx.fillText(String(d), padL + (a + b) / 2, padT - 8); }
-    k += cnt;
-  }
-  // highlight bands: selected cell, the chosen pair, the hovered square
-  const band = (row, colm, alpha) => {
-    ctx.globalAlpha = alpha; ctx.fillStyle = ink;
-    if (row != null) ctx.fillRect(padL, padT + row * cs, size, Math.max(cs, 1.5));
-    if (colm != null) ctx.fillRect(padL + colm * cs, padT, Math.max(cs, 1.5), size);
-    ctx.globalAlpha = 1;
-  };
-  const sp = S.sel >= 0 && pos.has(S.sel) ? pos.get(S.sel) : null;
-  if (sp != null) { band(sp, null, 0.10); ctx.strokeStyle = ink; ctx.lineWidth = 1.5; ctx.strokeRect(padL, padT + sp * cs, size, Math.max(cs, 1.5)); }
-  const pr = S.matPair && pos.has(S.matPair.s) && pos.has(S.matPair.t) ? [pos.get(S.matPair.s), pos.get(S.matPair.t)] : null;
-  if (pr) band(null, pr[1], 0.10);
-  const hv = S.mHover && S.mHover.key === key && S.mHover.a < K && S.mHover.b < K ? S.mHover : null;
-  if (hv) band(hv.a, hv.b, 0.07);
-  const ringAt = (a, b, width) => { const g = Math.max(3, cs * 0.25); ctx.strokeStyle = ink; ctx.lineWidth = width; ctx.strokeRect(padL + b * cs - g, padT + a * cs - g, Math.max(cs, 1) + 2 * g, Math.max(cs, 1) + 2 * g); };
-  if (pr) ringAt(pr[0], pr[1], 2.5);
-  if (hv) ringAt(hv.a, hv.b, 1.2);
-  // axis labels: all of them when they fit, otherwise just the rows/columns in play
-  const rowLab = (a, strong) => { const v = order[a], t = wordText(M.cells[v].word); ctx.font = (strong ? '600 ' : '') + '11px "STIX Two Text", serif'; ctx.textAlign = 'right'; ctx.textBaseline = 'middle'; ctx.fillStyle = strong ? ink : graphite; ctx.fillText(t, padL - 9, padT + a * cs + cs / 2); };
-  const colLab = (b, strong) => { const v = order[b], t = wordText(M.cells[v].word); ctx.save(); ctx.translate(padL + b * cs + cs / 2, padT - 9); ctx.rotate(-Math.PI / 2); ctx.font = (strong ? '600 ' : '') + '11px "STIX Two Text", serif'; ctx.textAlign = 'left'; ctx.textBaseline = 'middle'; ctx.fillStyle = strong ? ink : graphite; ctx.fillText(t, 0, 0); ctx.restore(); };
-  const pill = (x, y, t, align) => { ctx.font = '600 12px "STIX Two Text", serif'; const tw = ctx.measureText(t).width + 10; const x0 = align === 'right' ? x - tw : x - tw / 2; ctx.fillStyle = ink; ctx.fillRect(x0, y - 9, tw, 18); ctx.fillStyle = surface; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(t, x0 + tw / 2, y); };
-  if (labels) {
-    for (let a = 0; a < K; a++) rowLab(a, a === sp || (pr && a === pr[0]) || (hv && a === hv.a));
-    for (let b = 0; b < K; b++) colLab(b, (pr && b === pr[1]) || (hv && b === hv.b));
-  } else {
-    const rows = new Set([sp, pr && pr[0], hv && hv.a].filter(x => x != null)), cols = new Set([pr && pr[1], hv && hv.b].filter(x => x != null));
-    rows.forEach(a => pill(padL - 8, padT + a * cs + cs / 2, wordText(M.cells[order[a]].word), 'right'));
-    cols.forEach(b => pill(padL + b * cs + cs / 2, padT - 14, wordText(M.cells[order[b]].word), 'center'));
-  }
-  ctx.textAlign = 'start'; ctx.textBaseline = 'alphabetic';
-  // key
-  const ky = Math.min(padT + size + 24, h - 8);
-  let kx = padL;
-  [['--blue', 'curve found'], ['--blue-soft', 'only through a chain of curves'], ['--green', 'nonempty in report only'], ...(M.rankPred ? [['--violet', 'rank test predicts']] : [['--red', 'Bruhat-below, unresolved']])].forEach(([c, t]) => {
-    ctx.fillStyle = css(c); ctx.fillRect(kx, ky - 9, 10, 10);
-    ctx.fillStyle = graphite; ctx.font = '13px "Public Sans", sans-serif'; ctx.fillText(t, kx + 15, ky);
-    kx += 22 + ctx.measureText(t).width + 14;
-  });
-  if (!labels) {
-    ctx.font = '12px "STIX Two Text", serif'; ctx.fillStyle = graphite;
-    ctx.save(); ctx.translate(14, padT + size / 2); ctx.rotate(-Math.PI / 2); ctx.textAlign = 'center'; ctx.fillText('closure of (row), by dimension', 0, 0); ctx.restore();
-    ctx.textAlign = 'center'; ctx.fillText('meets (column), by dimension', padL + size / 2, 14); ctx.textAlign = 'start';
-  }
-}
-
 /* interaction */
 let drag = null;
 function worldPick(px, py) {
@@ -1412,10 +1306,7 @@ function worldPick(px, py) {
     for (const v of L.nodes) { const dx = L.xy[2 * v] * s + tx - px, dy = L.xy[2 * v + 1] * s + ty - py, d = dx * dx + dy * dy; if (d < bd) { bd = d; best = v; } }
     return best;
   }
-  const m = S._mat; if (!m) return -1;
-  const a = Math.floor((py - m.y0) / m.cs), b = Math.floor((px - m.x0) / m.cs);
-  if (a < 0 || b < 0 || a >= m.order.length || b >= m.order.length) return -1;
-  return { s: m.order[a], t: m.order[b], a, b };
+  return -1;
 }
 
 cv.addEventListener('pointerdown', e => { cv.setPointerCapture(e.pointerId); drag = { x: e.offsetX, y: e.offsetY, tx: S.view.tx, ty: S.view.ty, yaw: S.view3.yaw, pitch: S.view3.pitch, moved: 0 }; });
@@ -1434,21 +1325,15 @@ cv.addEventListener('pointermove', e => {
   if (S.tab === 'hasse') {
     if (hit !== S.hover) { S.hover = hit; draw(); }
     if (hit >= 0) { const c = M.cells[hit]; tip.innerHTML = `<span class="math">${cellName(c)}</span>, dim ${c.dim}`; showTip(e); } else tip.style.display = 'none';
-  } else if (hit && hit !== -1) {
-    if (!S.mHover || S.mHover.a !== hit.a || S.mHover.b !== hit.b) { S.mHover = { a: hit.a, b: hit.b, key: S._matCache && S._matCache.key }; draw(); }
-    const st = M.computeStatus()[hit.s * M.N + hit.t];
-    const what = hit.s === hit.t ? 'the same cell' : ['no: the closure does not meet it' + (M.rankPred && M.bruhatLE(hit.t, hit.s) ? ' (ruled out by the rank test)' : ''), 'yes: a curve was found', 'yes: nonempty in the intersection report', 'unresolved: below in Bruhat order, no curve found', 'probably: reached only through a chain of curves', 'predicted: the rank test allows it, but we have not found a curve yet'][st];
-    tip.innerHTML = `Does the closure of <span class="math">${cellName(M.cells[hit.s])}</span> meet <span class="math">${cellName(M.cells[hit.t])}</span>? ${what}`; showTip(e);
-  } else { tip.style.display = 'none'; if (S.mHover) { S.mHover = null; draw(); } }
+  }
 });
 function showTip(e) { const tip = $('#tip'); tip.style.display = 'block'; const r = $('#stage').getBoundingClientRect(); let x = e.offsetX + 14, y = e.offsetY + 14; if (x + tip.offsetWidth > r.width) x = e.offsetX - tip.offsetWidth - 10; tip.style.left = x + 'px'; tip.style.top = y + 'px'; }
-cv.addEventListener('pointerleave', () => { $('#tip').style.display = 'none'; if (S.hover >= 0 || S.mHover) { S.hover = -1; S.mHover = null; draw(); } });
+cv.addEventListener('pointerleave', () => { $('#tip').style.display = 'none'; if (S.hover >= 0) { S.hover = -1; draw(); } });
 cv.addEventListener('pointerup', e => {
   const d = drag; drag = null;
   if (!S.M || (d && d.moved > 3)) return;
   const hit = worldPick(e.offsetX, e.offsetY);
   if (S.tab === 'hasse') { if (hit >= 0) drill(hit); else select(-1); }
-  else if (hit && hit !== -1) askPair(hit.s, hit.t);
 });
 cv.addEventListener('wheel', e => {
   if (S.tab !== 'hasse' || !S.M) return;
@@ -1468,37 +1353,20 @@ function set3D(on) {
   fitView();
 }
 $('#flat').addEventListener('click', () => set3D(!S.mode3d));
-/* Ask about one pair: select the row cell, ring the square, show the answer in the panel. */
-function askPair(s, t) {
-  const M = S.M; if (!M || s < 0 || t < 0) return;
-  S.matPair = { s, t };
-  $('#pair-s').value = wordText(M.cells[s].word); $('#pair-t').value = wordText(M.cells[t].word);
-  select(s);
-  if (s !== t) openRelation(t);
-  draw();
-}
-function pairFromInputs() {
-  const s = findCell($('#pair-s').value), t = findCell($('#pair-t').value);
-  if (s >= 0 && t >= 0) askPair(s, t);
-}
-$('#pair-s').addEventListener('change', pairFromInputs);
-$('#pair-t').addEventListener('change', pairFromInputs);
 function setFocus(on) { S.focus = on; $('#focus').setAttribute('aria-pressed', on); if (S.M) select(S.sel, false); }
 $('#focus').addEventListener('click', () => setFocus(!S.focus));
 function setTab(t) {
   S.tab = t;
-  ['hasse', 'matrix', 'poly', 'coords'].forEach(k => $('#tab-' + k).setAttribute('aria-selected', t === k));
+  ['hasse', 'poly', 'coords'].forEach(k => $('#tab-' + k).setAttribute('aria-selected', t === k));
   $('#fit').style.display = t === 'hasse' ? '' : 'none';
   $('#flat').style.display = t === 'hasse' ? '' : 'none';
   $('#spinbtn').style.display = t === 'hasse' && S.mode3d ? '' : 'none';
   $('#routebtn').style.display = t === 'hasse' ? '' : 'none';
   if (t !== 'hasse' && S.anim) { S.anim = null; $('#animbar').hidden = true; }
   $('#focus').style.display = t === 'poly' || t === 'coords' ? 'none' : '';
-  $('#pairq').hidden = t !== 'matrix';
-  $('#find').style.display = t === 'matrix' ? 'none' : '';
   $('#polyview').hidden = t !== 'poly';
   $('#coordview').hidden = t !== 'coords';
-  $('#hint').textContent = t === 'hasse' ? (S.mode3d ? 'Drag to turn, scroll to zoom. Click a cell, then a cell in its closure to nest' : 'Click a cell, then click inside its closure to nest') : t === 'matrix' ? 'Hover to read a square. Click it or type two cells to see the answer' : t === 'coords' ? 'Type a cell above or pick one from the list' : 'Click a cell to open it';
+  $('#hint').textContent = t === 'hasse' ? (S.mode3d ? 'Drag to turn, scroll to zoom. Click a cell, then a cell in its closure to nest' : 'Click a cell, then click inside its closure to nest') : t === 'coords' ? 'Type a cell above or pick one from the list' : 'Click a cell to open it';
   if (t === 'poly') renderPolyView(); else if (t === 'coords') renderCoordView(); else fitView();
 }
 /* Routes tab: for every cell, the route the 1024 → … → 2 rule takes down to one cell. */
@@ -1524,11 +1392,11 @@ function renderPolyView() {
     <label><input type="checkbox" id="rt-top"${topOnly ? ' checked' : ''}> top-dimensional cells only</label>
     <label>Route <select id="rt-pref"><option value="gradual"${pref === 'gradual' ? ' selected' : ''}>gradual: halve unless forced</option><option value="short"${pref === 'short' ? ' selected' : ''}>fewest steps</option></select></label>
     <button class="icon-btn" id="rt-csv" type="button">Download CSV</button></div>`;
-  h += `<p class="note">At each step, we intersect with the closure of a chosen cell and divide the count by a power of 2, from 1024 = 2<sup>10</sup> down to 2, until a single cell remains. ▶ plays the route.</p>`;
+  h += `<p class="note">Each step intersects with the closure of a chosen cell and divides the count by a power of 2, from 1024 = 2<sup>10</sup> down to 2, until one cell is left. ▶ plays the route.</p>`;
   h += `<div class="pv-sum"><span>${shown.length - none.length} of ${shown.length} cells have a route</span>${none.length ? `<span class="bad">no route: ${none.length}</span>` : ''}${[...lens.entries()].sort((a, b) => a[0] - b[0]).map(([k, v]) => `<span>${k} step${k > 1 ? 's' : ''} ×${v}</span>`).join('')}${[...divs.entries()].sort((a, b) => b[0] - a[0]).map(([d, v]) => `<span>÷${d} used ${v}×</span>`).join('')}</div>`;
   const cubes = shown.map(i => cubeOf(M, i)).filter(q => q && !q.none);
   if (cubes.length) h += `<div class="pv-sum"><span>closure = 2<sup>dim</sup> cells, drawn as a cube: ${cubes.length}</span><span>every sub-closure a face: ${cubes.filter(q => q.perfect).length}</span><span>tower routes exist: ${cubes.filter(q => q.towers > 0).length}</span></div>`;
-  h += `<p class="note">When a closure meets exactly 2<sup>dim</sup> cells, ⧉ draws it as a cube. Here, <b>towers</b> are routes that drop one dimension per step, and <b>chains</b> are all halving sequences, of which a perfect cube has dim!.</p>`;
+  h += `<p class="note">⧉ draws a closure of exactly 2<sup>dim</sup> cells as a cube. <b>Towers</b> drop one dimension per step, and <b>chains</b> count every halving sequence (dim! for a perfect cube).</p>`;
   h += `<table class="ptable rtable"><thead><tr><th>Cell</th><th>dim</th><th>cells</th><th>steps</th><th>Cube</th><th>towers</th><th>chains</th><th>Route</th><th></th></tr></thead><tbody>`;
   for (const i of shown) {
     const c = M.cells[i], r = R[i], Q = cubeOf(M, i), cube = Q && !Q.none;
@@ -1658,7 +1526,7 @@ function cubeDetail(M, a, avail) {
     <button class="icon-btn" data-cstep="${k + 1}" ${k < L ? '' : 'disabled'}>▶</button>
     <span class="seg" role="group" aria-label="Cube layout"><button class="icon-btn" data-clayout="level" aria-pressed="${(S.cubeLayout || 'level') === 'level'}">by level</button><button class="icon-btn" data-clayout="box" aria-pressed="${S.cubeLayout === 'box'}">box</button></span></div>`;
   h += cubeSvg(M, a, k, avail);
-  h += `<p class="note">Axis <i>i</i> is 1 when a cell sits outside the closure of ${Q.gens.map((g, i) => `${cellName(M.cells[g])}<sub style="font-family:var(--ui)">(${i + 1})</sub>`).join(', ')}. ${S.cubeLayout === 'box' ? '' : 'Each row collects the codes with the same number of 1s. '}Color represents dimension, and a dashed ring marks a cell whose dimension differs from its level (${Q.dimOff} of ${1 << Q.d}). ${Q.perfect ? '' : '<span class="bad">In particular, some sub-closures are not faces.</span>'}</p></div>`;
+  h += `<p class="note">Axis <i>i</i> is 1 when a cell lies outside the closure of ${Q.gens.map((g, i) => `${cellName(M.cells[g])}<sub style="font-family:var(--ui)">(${i + 1})</sub>`).join(', ')}. ${S.cubeLayout === 'box' ? '' : 'Each row holds the codes with the same number of 1s. '}Color is dimension, and a dashed ring marks a cell whose dimension differs from its level (${Q.dimOff} of ${1 << Q.d}). ${Q.perfect ? '' : '<span class="bad">Some sub-closures are not faces.</span>'}</p></div>`;
   return h;
 }
 
@@ -1834,7 +1702,7 @@ function cascadeHtml(M, i) {
     return `<li><span class="cg" style="background:${col}"></span><b>${P.q} → ${P.q2}</b> <span class="cs">columns ${P.kp + 1}, ${P.k + 1} · ${word(P.status)}${extra}</span></li>`;
   }).join('');
   const nCarry = A.pairs.filter(P => P.status === 'carries').length;
-  return `<h4>Cascades in ${cellName(c)}</h4><p class="note">Consider an arc joining each box to its right neighbor in the same grouping ${groups}. A solid arc means the stack above the 1 carries over (tinted above${nCarry ? '' : ', none in this cell'}). A thin arc means there is nothing above the 1, a dashed arc means the boxes are adjacent but blocked, and a dotted arc means they are not adjacent.</p>
+  return `<h4>Cascades in ${cellName(c)}</h4><p class="note">Each arc joins a box to its right neighbor in the same grouping ${groups}. Solid: the stack above the 1 carries over (tinted above${nCarry ? '' : ', none in this cell'}). Thin: nothing above the 1. Dashed: adjacent but blocked. Dotted: not adjacent.</p>
     <div class="mwrap">${svg}</div><ul class="casc-list">${rows}</ul>`;
 }
 /* ═════════════ Reading C off the permutation (cascade note, Section 6) ═════════════
@@ -1973,7 +1841,7 @@ function explicitHtml(M, i) {
   h += `</tbody></table></span>`;
   const two = M.rows.length === 2;
   return `<h4>Reading <i>C</i> off the permutation</h4>
-    <p class="note">Here, every entry is computed from <i>w</i> alone, with no relations solved. A <span class="xe-key xe-free">free</span> entry is a free variable. A <span class="xe-key xe-copy">copy</span> equals the entry one box right in both labels, so each free variable is copied diagonally along its streak. A <span class="xe-key xe-corr">corrected</span> entry is its slide plus a correction from blockers in a third row of the tableau${two ? ', which cannot happen with two rows' : ''}. This cell has ${count.free} free, ${count.copy} copied and ${count.corr} corrected entries. ${X.bad ? `<span class="bad">${X.bad} entries differ from the stored matrix.</span>` : 'It agrees with the stored matrix entry for entry.'}</p>
+    <p class="note">Every entry here comes from <i>w</i> alone, with no relations solved. A <span class="xe-key xe-free">free</span> entry is a free variable. A <span class="xe-key xe-copy">copy</span> equals the entry one box right in both labels, so each free variable copies diagonally along its streak. A <span class="xe-key xe-corr">corrected</span> entry is its slide plus a correction from blockers in a third row of the tableau${two ? ', which cannot happen with two rows' : ''}. This cell has ${count.free} free, ${count.copy} copied and ${count.corr} corrected entries. ${X.bad ? `<span class="bad">${X.bad} entries differ from the stored matrix.</span>` : 'It matches the stored matrix entry for entry.'}</p>
     <div class="mat-row"><div class="mwrap">${h}</div></div><div class="xe-detail">${detail}</div>`;
 }
 function renderCoordView() {
@@ -1988,31 +1856,31 @@ function renderCoordView() {
     ${S.cvForm === 'grid' ? `<label><input type="checkbox" id="cv-hidez"${S.cvHideZero ? ' checked' : ''}> hide zero coordinates</label>` : ''}
     <button class="icon-btn" id="cv-csv-all" type="button" title="Every Plücker coordinate of every cell, zeros included">Download all cells (CSV)</button></div>`;
   const { X } = nilMatrix(M);
-  h += `<h4>Nilpotent operator <i>X</i></h4><p class="note">Here, <i>X</i><sub><i>ij</i></sub> = 1 when box <i>j</i> sits directly right of box <i>i</i>, that is, <i>Xe<sub>j</sub></i> = <i>e<sub>i</sub></i>.</p>
+  h += `<h4>Nilpotent operator <i>X</i></h4><p class="note"><i>X</i><sub><i>ij</i></sub> = 1 when box <i>j</i> sits directly right of box <i>i</i>, so <i>Xe<sub>j</sub></i> = <i>e<sub>i</sub></i>.</p>
     <div class="mat-row"><div class="mwrap">${matHtml(X, true)}</div><button class="icon-btn" data-tex="X">Copy LaTeX</button></div>`;
   if (i < 0) {
-    h += `<p class="note" style="margin-top:18px">Select a cell above to see its Schubert cell matrix, the product <i>X</i>·<i>C</i>, the relations and its Plücker coordinates.</p>`;
+    h += `<p class="note" style="margin-top:18px">Choose a cell to see its matrices, relations and Plücker coordinates.</p>`;
     el.innerHTML = h; return;
   }
   const c = M.cells[i], C = schubertMatrix(M, i), XC = productMatrix(M, i);
   const Gm = genericMatrix(M, i);
-  h += `<h4>Schubert cell matrix of ${cellName(c)} before imposing the flag</h4><p class="note">This matrix has ${Gm.pos.length} free variables, named ${varStyle() === 'pos' ? 'by position, so <i>a</i><sub>5,2</sub> sits in row 5, column 2' : 'in reading order'}.${Gm.rel.length ? ' The <span class="elim-key">outlined</span> entries are solved for once we impose the flag.' : ''}</p>
+  h += `<h4>Schubert cell matrix of ${cellName(c)} before imposing the flag</h4><p class="note">This matrix has ${Gm.pos.length} free variables, named ${varStyle() === 'pos' ? 'by position (<i>a</i><sub>5,2</sub> sits in row 5, column 2)' : 'in reading order'}.${Gm.rel.length ? ' The <span class="elim-key">outlined</span> ones get solved for once the flag is imposed.' : ''}</p>
     <div class="mat-row"><div class="mwrap">${matHtml(vnMat(M, i, Gm.G), true, Gm.mark)}</div><button class="icon-btn" data-tex="G">Copy LaTeX</button></div>`;
   {
     const { right } = nilMatrix(M), XG = Gm.G.map((_, r) => right[r] >= 0 ? Gm.G[right[r]].slice() : new Array(n).fill('0'));
     const markXG = new Set(); Gm.mark.forEach(k => { const r = Math.floor(k / n), col = k % n; right.forEach((src, row) => { if (src === r) markXG.add(row * n + col); }); });
-    h += `<h4>Product <i>X</i>·<i>C</i> before imposing the flag</h4><p class="note">Row <i>i</i> is the row of <i>C</i> belonging to the box right of box <i>i</i>, or zero when box <i>i</i> ends its row.</p>
+    h += `<h4>Product <i>X</i>·<i>C</i> before imposing the flag</h4><p class="note">Row <i>i</i> is the row of <i>C</i> for the box right of box <i>i</i>, or zero when box <i>i</i> ends its row.</p>
     <div class="mat-row"><div class="mwrap">${matHtml(vnMat(M, i, XG), true, markXG)}</div><button class="icon-btn" data-tex="XG">Copy LaTeX</button></div>`;
   }
-  h += `<h4>Relations from the spanning check</h4><p class="note">The spanning check requires column <i>j</i> of <i>X</i>·<i>C</i> to lie in the span of columns 1, …, <i>j</i> of <i>C</i>. ${Gm.rel.length ? `As such, ${Gm.rel.length} of the ${Gm.pos.length} variables are solved for` : `In this cell, no variable is solved for`}, leaving ${c.free.length} free variables, which is the dimension.</p>`;
+  h += `<h4>Relations from the spanning check</h4><p class="note">Column <i>j</i> of <i>X</i>·<i>C</i> must lie in the span of columns 1, …, <i>j</i> of <i>C</i>. ${Gm.rel.length ? `That solves for ${Gm.rel.length} of the ${Gm.pos.length} variables` : `No variable is solved for here`}, leaving ${c.free.length} free, which is the dimension.</p>`;
   if (Gm.rel.length) h += `<div class="rels">${Gm.rel.map(x => `<span class="rel-eq"><span class="math">${fmtExpr(vn(M, i, x.name))} = ${x.val === '0' ? '0' : fmtExpr(vn(M, i, x.val))}</span><span class="rel-pos">row ${x.r + 1}, col ${x.c + 1}</span></span>`).join('')}</div>`;
-  h += `<h4>Schubert cell matrix <i>C</i> of ${cellName(c)} after imposing the flag</h4><p class="note">Here, the relations are substituted. In other words, each outlined entry shows what its variable became.</p>
+  h += `<h4>Schubert cell matrix <i>C</i> of ${cellName(c)} after imposing the flag</h4><p class="note">The relations are substituted, so each outlined entry shows what its variable became.</p>
     <div class="mat-row"><div class="mwrap">${matHtml(vnMat(M, i, C), true, Gm.mark, cascadeInfo(M, i).tint)}</div><button class="icon-btn" data-tex="C">Copy LaTeX</button></div>`;
   h += `<div id="xe-sec">${explicitHtml(M, i)}</div>`;
   h += cascadeHtml(M, i);
   let total = 0, totalNz = 0;
   const lv = c.plucker.map((vec, k) => { const vals = splitVec(vec).map(x => x.trim()); const nz = vals.filter(x => x !== '0').length; total += vals.length; totalNz += nz; return { r: k + 1, vals, nz }; });
-  h += `<h4>Plücker coordinates of ${cellName(c)}</h4><p class="note">For each <i>r</i>, these are the <i>r</i> × <i>r</i> minors of the first <i>r</i> columns, listed in lexicographic order. <span class="legend-z" style="box-shadow:inset 0 0 0 1px var(--rule);background:var(--nz-bg);color:var(--nz-fg)">nonzero</span> <span class="legend-z" style="background:var(--z-bg);color:var(--z-fg)">zero</span> · ${totalNz} of ${total} nonzero.
+  h += `<h4>Plücker coordinates of ${cellName(c)}</h4><p class="note">For each <i>r</i>, the <i>r</i> × <i>r</i> minors of the first <i>r</i> columns, in lexicographic order. <span class="legend-z" style="box-shadow:inset 0 0 0 1px var(--rule);background:var(--nz-bg);color:var(--nz-fg)">nonzero</span> <span class="legend-z" style="background:var(--z-bg);color:var(--z-fg)">zero</span> · ${totalNz} of ${total} nonzero.
     <button class="icon-btn" id="cv-csv" type="button">Download this cell (CSV)</button></p>`;
   const longest = Math.max(...lv.flatMap(l => l.vals.map(x => x.length)), 1);
   const pw = Math.min(420, Math.max(110, 40 + n * 9 + longest * 7.5));
@@ -2092,7 +1960,6 @@ function routesCsv() {
 }
 
 $('#tab-hasse').addEventListener('click', () => setTab('hasse'));
-$('#tab-matrix').addEventListener('click', () => setTab('matrix'));
 $('#tab-poly').addEventListener('click', () => setTab('poly'));
 $('#tab-coords').addEventListener('click', () => setTab('coords'));
 $('#polyview').addEventListener('change', e => {
@@ -2114,7 +1981,7 @@ $('#polyview').addEventListener('click', e => {
 $('#find').addEventListener('change', e => { const i = findCell(e.target.value); if (i >= 0) { drill(i); if (!S.focus) centerOn(i); e.target.value = ''; } });
 document.addEventListener('keydown', e => {
   if (!S.M || document.activeElement.tagName === 'INPUT') return;
-  if (e.key === 'Escape') { S.matPair = null; select(-1); }
+  if (e.key === 'Escape') select(-1);
   else if (e.key === 'Backspace' && S.chain.length > 1) { e.preventDefault(); popTo(S.chain.length - 2); }
 });
 function centerOn(i) {
@@ -2415,7 +2282,7 @@ function setChain(chain, updateHash = true) {
   if (S.L !== prev || hadAnim) fitView(); else draw();
 }
 // Fresh start at cell i (or clear with -1).
-function select(i, updateHash = true) { if (S.matPair && S.matPair.s !== i) S.matPair = null; setChain(i >= 0 ? [i] : [], updateHash); }
+function select(i, updateHash = true) { setChain(i >= 0 ? [i] : [], updateHash); }
 // Examine cell i from the current chain: nest if it lies in the current intersection, else start over.
 function drill(i) {
   if (i < 0) return;
@@ -2445,7 +2312,7 @@ function renderPanel() {
   if (S.tab === 'poly') renderPolyView();
   if (S.tab === 'coords') renderCoordView();
   if (S.sel < 0) {
-    P.innerHTML = `<p class="empty">Select a cell to see which cells its closure meets. Selecting one of those nests the two closures.</p>`;
+    P.innerHTML = `<p class="empty">Select a cell to see which cells its closure meets, then one of those to nest the two closures.</p>`;
     return;
   }
   const c = M.cells[S.sel], rep = M.reportFor(S.sel), chain = S.chain, depth = chain.length;
@@ -2463,16 +2330,16 @@ function renderPanel() {
     h += `<p class="note">${depth > 1 ? `No cell is met by all ${depth} of these closures, so the nested intersection is empty.` : 'None, since this cell is closed (its closure meets no other cell).'}</p>`;
   } else {
     h += `<p class="note">${depth > 1
-      ? `These are the cells met by every closure in the chain. Select one to keep nesting.`
-      : `Select one to nest the two closures. A solid outline means a curve reaches it${rep ? ', and a green outline means only the report lists it' : ''}.`}</p>`;
+      ? `These are the cells met by every closure in the chain.`
+      : `A solid outline means a curve reaches it${rep ? ', and a green outline means only the report lists it' : ''}.`}</p>`;
     h += chips(nested, v => M.edge.has(S.sel * M.N + v) ? 'direct' : 'up', M).replace(/data-c="/g, 'data-nest="');
   }
   h += `<div id="relbox"></div>`;
 
   if (depth === 1) {
     const chainOnly = M.chainOnly(S.sel), miss = M.missing(S.sel), up = M.above(S.sel), pred = M.predicted(S.sel), chainNo = M.chainRuledOut(S.sel), ruled = M.ruledOut(S.sel);
-    if (chainOnly.length) h += `<h3>Reached only through chains<span class="n">${chainOnly.length}</span></h3><p class="note">Only a chain of curves reaches these. As such, they are likely but not proven, since closure relations need not compose.</p>${chips(chainOnly, 'implied', M)}`;
-    if (pred.length) h += `<h3>Predicted by the rank test<span class="n">${pred.length}</span></h3><p class="note">No curve reaches these yet, but the rank test allows them. In other words, the search most likely missed them.</p>${chips(pred, 'predicted', M)}`;
+    if (chainOnly.length) h += `<h3>Reached only through chains<span class="n">${chainOnly.length}</span></h3><p class="note">Only a chain of curves reaches these, so they are likely but unproven, since closure relations need not compose.</p>${chips(chainOnly, 'implied', M)}`;
+    if (pred.length) h += `<h3>Predicted by the rank test<span class="n">${pred.length}</span></h3><p class="note">The rank test allows these but no curve reaches them yet, so the search most likely missed them.</p>${chips(pred, 'predicted', M)}`;
     if (chainNo.length) h += `<h3>Reached through chains, ruled out<span class="n">${chainNo.length}</span></h3><p class="note">A chain of curves reaches these, but the rank test rules them out. This is where closure relations fail to compose.</p>${chips(chainNo, 'ruled', M)}`;
     if (M.rankPred && ruled) h += `<p class="note">${ruled.toLocaleString()} other cell${ruled === 1 ? '' : 's'} below in Bruhat order ${ruled === 1 ? 'is' : 'are'} ruled out by the rank test.</p>`;
     if (miss.length) h += `<h3>Below in Bruhat order, unresolved<span class="n">${miss.length}</span></h3><p class="note">No curve, chain or report settles these yet.</p>${chips(miss, 'missing', M)}`;
@@ -2539,18 +2406,18 @@ function openRelation(t) {
   else if (M.chainOnly(s).includes(t) || M.chainOnly(t).includes(s)) {
     const [a, b] = M.chainOnly(s).includes(t) ? [s, t] : [t, s];
     const path = M.path(a, b);
-    let h = `<div class="rel"><h4>${cellName(M.cells[b])}: reached from ${cellName(M.cells[a])} only through a chain</h4>${go}<p class="note">Each step has a curve. Whether the closure of ${cellName(M.cells[a])} itself meets ${cellName(M.cells[b])} is not proven. Click a step to check its curve.</p><div class="chain"><span class="math">${cellName(M.cells[path[0]])}</span>`;
+    let h = `<div class="rel"><h4>${cellName(M.cells[b])}: reached from ${cellName(M.cells[a])} only through a chain</h4>${go}<p class="note">Each step has a curve. Whether the closure of ${cellName(M.cells[a])} itself meets ${cellName(M.cells[b])} is not proven.</p><div class="chain"><span class="math">${cellName(M.cells[path[0]])}</span>`;
     for (let k = 0; k + 1 < path.length; k++) h += `<span class="ar">→</span><button class="chip direct" data-edge="${path[k]},${path[k + 1]}">${cellName(M.cells[path[k + 1]])}</button>`;
     box.innerHTML = h + `</div><div id="witness"></div></div>`;
     renderWitness(path[0], path[1], $('#witness'));
   }
   else if (M.rankPred && (M.rankPred[s].has(t) || M.rankPred[t].has(s))) {
     const [a, b] = M.rankPred[s].has(t) ? [s, t] : [t, s];
-    box.innerHTML = `<div class="rel"><h4>${cellName(M.cells[b])}: predicted by the rank test</h4>${go}<p class="note">The search found no curve, but every rank dim(<i>X</i><sup>k</sup><i>V<sub>j</sub></i> + <i>V<sub>i</sub></i>) allows it. Most likely, the curve needs a substitution outside the search grid.</p></div>`;
+    box.innerHTML = `<div class="rel"><h4>${cellName(M.cells[b])}: predicted by the rank test</h4>${go}<p class="note">No curve was found, but every rank dim(<i>X</i><sup>k</sup><i>V<sub>j</sub></i> + <i>V<sub>i</sub></i>) allows it, so the curve most likely needs a substitution outside the search grid.</p></div>`;
   }
   else if (M.rankPred && (M.bruhatLE(t, s) || M.bruhatLE(s, t))) {
     const [a, b] = M.bruhatLE(t, s) ? [s, t] : [t, s];
-    box.innerHTML = `<div class="rel"><h4>${cellName(M.cells[b])}: ruled out by the rank test</h4>${go}<p class="note">Some rank dim(<i>X</i><sup>k</sup><i>V<sub>j</sub></i> + <i>V<sub>i</sub></i>) is bigger at ${cellName(M.cells[b])} than anywhere on ${cellName(M.cells[a])}. This is because ranks can only drop in a limit, so the closure cannot meet it.</p></div>`;
+    box.innerHTML = `<div class="rel"><h4>${cellName(M.cells[b])}: ruled out by the rank test</h4>${go}<p class="note">Some rank dim(<i>X</i><sup>k</sup><i>V<sub>j</sub></i> + <i>V<sub>i</sub></i>) is bigger at ${cellName(M.cells[b])} than anywhere on ${cellName(M.cells[a])}, and ranks can only drop in a limit, so the closure cannot meet it.</p></div>`;
   }
   else {
     box.innerHTML = `<div class="rel"><h4>${cellName(M.cells[t])} and ${cellName(M.cells[s])}</h4>${go}<p class="note">This cell is below in Bruhat order, but the search found no curve and no report covers it.</p></div>`;
@@ -2617,7 +2484,7 @@ setSpin(S.view3.auto);
 requestAnimationFrame(spin);
 window.addEventListener('hashchange', route);
 loadManifest().then(route).catch(err => {
-  $('#catalog').innerHTML = `<p class="lede">Could not find the data: ${esc(err.message)}. Open this page through GitHub Pages (or a local web server), not as a file. Adding manifest.json from build_manifest.py also works without GitHub's file listing.</p>`;
+  $('#catalog').innerHTML = `<p class="lede">Could not find the data: ${esc(err.message)}. Open this page through GitHub Pages or a local web server, not as a file, or add manifest.json from build_manifest.py.</p>`;
 });
 </script>
 </body>
